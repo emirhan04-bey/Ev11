@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bir Gün Kavuştuğumuzda...</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Poppins:wght@300;400;500&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0a0a12;
+            font-family: 'Poppins', sans-serif;
+            touch-action: manipulation;
+        }
+
+        /* Arka plan yıldızları */
+        #bg-canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Ana sahne */
+        .scene {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            z-index: 5;
+            perspective: 1200px;
+        }
+
+        .landscape-wrapper {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        .landscape-wrapper.zoomed {
+            transform: scale(2.35) translateZ(80px) rotateX(2deg);
+        }
+
+        .landscape {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 45%;
+            image-rendering: high-quality;
+            filter: brightness(0.95) contrast(1.05) saturate(1.1);
+            transition: filter 0.8s ease;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .landscape-wrapper.zoomed .landscape {
+            filter: brightness(1.05) contrast(1.1) saturate(1.15);
+        }
+
+        /* Üst yazılar */
+        .overlay-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 28px 20px 0;
+            text-align: center;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .title {
+            font-family: 'Dancing Script', cursive;
+            font-size: clamp(2.4rem, 7vw, 3.8rem);
+            color: #fff;
+            text-shadow: 0 0 30px rgba(255, 140, 100, 0.7), 0 4px 20px rgba(0,0,0,0.6);
+            margin-bottom: 6px;
+            opacity: 0;
+            animation: fadeUp 1.4s ease forwards 0.4s;
+        }
+
+        .hint {
+            font-size: 0.95rem;
+            font-weight: 300;
+            color: rgba(255,255,255,0.85);
+            text-shadow: 0 2px 10px rgba(0,0,0,0.7);
+            opacity: 0;
+            animation: fadeUp 1.4s ease forwards 1s;
+            letter-spacing: 0.3px;
+        }
+
+        /* Alt mesaj kartı */
+        .message-panel {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 0 18px 28px;
+            z-index: 25;
+            display: flex;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .message-card {
+            background: rgba(12, 12, 22, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 180, 150, 0.22);
+            border-radius: 22px;
+            padding: 22px 28px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.45), 0 0 30px rgba(255, 140, 100, 0.08);
+            opacity: 0;
+            transform: translateY(30px) scale(0.96);
+            transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: auto;
+        }
+
+        .message-card.show {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .message-card p {
+            font-size: 1.15rem;
+            line-height: 1.65;
+            color: #f5f0eb;
+            font-weight: 300;
+            margin-bottom: 18px;
+            min-height: 3.2em;
+        }
+
+        .close-btn {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+            padding: 11px 28px;
+            border-radius: 50px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(238, 90, 36, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .close-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* Tıklama alanı göstergesi */
+        .tap-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            border: 2px solid rgba(255,255,255,0.35);
+            border-radius: 50%;
+            z-index: 15;
+            pointer-events: none;
+            opacity: 0.7;
+            animation: pulse 2.4s ease-in-out infinite;
+        }
+
+        .tap-hint::after {
+            content: '';
+            position: absolute;
+            inset: 12px;
+            border: 1.5px solid rgba(255,200,150,0.5);
+            border-radius: 50%;
+        }
+
+        .landscape-wrapper.zoomed \~ .tap-hint,
+        .message-card.show \~ .tap-hint {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.65; }
+            50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.35; }
+        }
+
+        /* Mobil */
+        @media (max-width: 600px) {
+            .title { font-size: 2.3rem; }
+            .hint { font-size: 0.85rem; }
+            .message-card { padding: 18px 20px; }
+            .message-card p { font-size: 1.05rem; }
+            .landscape-wrapper.zoomed {
+                transform: scale(2.6) translateZ(60px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="scene">
+        <div class="landscape-wrapper" id="wrapper">
+            <!-- Yüksek çözünürlüklü Toskana villası (Unsplash/Pexels free) -->
+            <img 
+                src="https://images.pexels.com/photos/28821763/pexels-photo-28821763.jpeg?auto=compress&cs=tinysrgb&w=1920" 
+                alt="Toskana villası gün batımı"
+                class="landscape"
+                id="landscape"
+                draggable="false"
+            >
+        </div>
+
+        <div class="tap-hint" id="tapHint"></div>
+
+        <div class="overlay-top">
+            <h1 class="title">Bir Gün Kavuştuğumuzda</h1>
+            <p class="hint">Eve gitmek için ortaya dokun • Çift dokunuşla yakınlaş</p>
+        </div>
+
+        <div class="message-panel">
+            <div class="message-card" id="msgCard">
+                <p id="msgText">...</p>
+                <button class="close-btn" id="closeBtn">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const wrapper = document.getElementById('wrapper');
+        const msgCard = document.getElementById('msgCard');
+        const msgText = document.getElementById('msgText');
+        const closeBtn = document.getElementById('closeBtn');
+        const landscape = document.getElementById('landscape');
+
+        const mesajlar = [
+            "Seninle her sabah bu evde uyanmak istiyorum.",
+            "Bahçesinde birlikte kahve içeceğimiz günü hayal ediyorum.",
+            "Kapıyı her açtığında beni gülümseyerek karşılayacağın bir yuva.",
+            "Bu ev sadece bir hayal, ama seninle gerçek olacak.",
+            "Işıkları açık bıraktım, belki bir gün gelirsin diye.",
+            "Cypress ağaçlarının altında seninle yürüdüğümüz o yolu hayal ediyorum.",
+            "Gün batımında bu tepelerde el ele oturacağımız akşamlar için yaşıyorum."
+        ];
+
+        let isZoomed = false;
+        let lastTap = 0;
+
+        function showMessage() {
+            const rastgele = mesajlar[Math.floor(Math.random() * mesajlar.length)];
+            msgText.textContent = rastgele;
+            msgCard.classList.add('show');
+        }
+
+        function hideMessage() {
+            msgCard.classList.remove('show');
+        }
+
+        function toggleZoom() {
+            isZoomed = !isZoomed;
+            wrapper.classList.toggle('zoomed', isZoomed);
+            
+            if (isZoomed) {
+                setTimeout(showMessage, 700);
+            } else {
+                hideMessage();
+            }
+        }
+
+        // Tek tık / dokunuş
+        landscape.addEventListener('click', (e) => {
+            const now = Date.now();
+            if (now - lastTap < 320) {
+                // Çift dokunuş
+                toggleZoom();
+            } else {
+                // Tek dokunuşta da mesaj göster (zoom yoksa)
+                if (!isZoomed) {
+                    showMessage();
+                } else {
+                    toggleZoom();
+                }
+            }
+            lastTap = now;
+        });
+
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideMessage();
+            if (isZoomed) {
+                toggleZoom();
+            }
+        });
+
+        // Yıldız animasyonu
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h;
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const stars = Array.from({ length: 120 }, () => ({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: Math.random() * 1.4 + 0.3,
+            a: Math.random(),
+            s: Math.random() * 0.04 + 0.01
+        }));
+
+        function drawStars() {
+            ctx.clearRect(0, 0, w, h);
+            stars.forEach(s => {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 240, 220, ${s.a})`;
+                ctx.fill();
+                s.a += s.s;
+                if (s.a > 0.95 || s.a < 0.15) s.s *= -1;
+            });
+            requestAnimationFrame(drawStars);
+        }
+        drawStars();
+    </script>
+</body>
+</html>
